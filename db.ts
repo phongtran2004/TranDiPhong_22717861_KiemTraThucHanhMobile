@@ -1,13 +1,26 @@
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 const DB_NAME = 'movieWatchlist.db';
 
 let db: SQLite.SQLiteDatabase | null = null;
 
+// Mock database cho web (lưu trong memory)
+let mockMovies: any[] = [];
+let mockIdCounter = 1;
+
 /**
  * Mở kết nối database
  */
-export const openDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
+export const openDatabase = async (): Promise<SQLite.SQLiteDatabase | null> => {
+  // Nếu là web, khởi tạo mock database
+  if (Platform.OS === 'web') {
+    console.log('✅ Running on web - using mock database');
+    mockMovies = [];
+    mockIdCounter = 1;
+    return null;
+  }
+
   if (db) {
     return db;
   }
@@ -26,6 +39,12 @@ export const openDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
  * Đóng kết nối database
  */
 export const closeDatabase = async (): Promise<void> => {
+  if (Platform.OS === 'web') {
+    mockMovies = [];
+    console.log('Mock database cleared');
+    return;
+  }
+
   if (db) {
     await db.closeAsync();
     db = null;
@@ -36,9 +55,169 @@ export const closeDatabase = async (): Promise<void> => {
 /**
  * Lấy instance database hiện tại
  */
-export const getDatabase = (): SQLite.SQLiteDatabase => {
+export const getDatabase = (): SQLite.SQLiteDatabase | null => {
+  if (Platform.OS === 'web') {
+    return null;
+  }
+
   if (!db) {
     throw new Error('Database not initialized. Call openDatabase first.');
   }
   return db;
+};
+
+/**
+ * Tạo bảng movies nếu chưa tồn tại
+ */
+export const createMoviesTable = async (): Promise<void> => {
+  // Web: không cần tạo bảng
+  if (Platform.OS === 'web') {
+    console.log('✅ Mock table initialized (web)');
+    return;
+  }
+
+  const database = getDatabase();
+  if (!database) return;
+  
+  const query = `
+    CREATE TABLE IF NOT EXISTS movies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      year INTEGER,
+      watched INTEGER DEFAULT 0,
+      rating INTEGER,
+      created_at INTEGER
+    );
+  `;
+
+  try {
+    await database.execAsync(query);
+    console.log('✅ Movies table created successfully');
+  } catch (error) {
+    console.error('❌ Error creating movies table:', error);
+    throw error;
+  }
+};
+
+/**
+ * Kiểm tra xem đã có dữ liệu mẫu chưa
+ */
+export const hasMovies = async (): Promise<boolean> => {
+  // Web: kiểm tra mock array
+  if (Platform.OS === 'web') {
+    return mockMovies.length > 0;
+  }
+
+  const database = getDatabase();
+  if (!database) return false;
+  
+  try {
+    const result = await database.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) as count FROM movies'
+    );
+    return (result?.count ?? 0) > 0;
+  } catch (error) {
+    console.error('❌ Error checking movies:', error);
+    return false;
+  }
+};
+
+/**
+ * Seed dữ liệu mẫu
+ */
+export const seedMovies = async (): Promise<void> => {
+  const sampleMovies = [
+    {
+      title: 'Inception',
+      year: 2010,
+      watched: 0,
+      rating: null,
+      created_at: Date.now(),
+    },
+    {
+      title: 'Interstellar',
+      year: 2014,
+      watched: 0,
+      rating: null,
+      created_at: Date.now(),
+    },
+    {
+      title: 'The Dark Knight',
+      year: 2008,
+      watched: 1,
+      rating: 5,
+      created_at: Date.now(),
+    },
+  ];
+
+  // Web: thêm vào mock array
+  if (Platform.OS === 'web') {
+    sampleMovies.forEach((movie) => {
+      mockMovies.push({
+        id: mockIdCounter++,
+        ...movie,
+      });
+    });
+    console.log('✅ Sample movies seeded (web mock)');
+    return;
+  }
+
+  // Mobile: thêm vào SQLite
+  const database = getDatabase();
+  if (!database) return;
+
+  try {
+    for (const movie of sampleMovies) {
+      await database.runAsync(
+        `INSERT INTO movies (title, year, watched, rating, created_at) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [movie.title, movie.year, movie.watched, movie.rating, movie.created_at]
+      );
+    }
+    console.log('✅ Sample movies seeded successfully');
+  } catch (error) {
+    console.error('❌ Error seeding movies:', error);
+    throw error;
+  }
+};
+
+/**
+ * Lấy tất cả phim (dùng cho web mock)
+ */
+export const getAllMovies = async (): Promise<any[]> => {
+  if (Platform.OS === 'web') {
+    return mockMovies;
+  }
+
+  const database = getDatabase();
+  if (!database) return [];
+
+  try {
+    const result = await database.getAllAsync('SELECT * FROM movies ORDER BY created_at DESC');
+    return result;
+  } catch (error) {
+    console.error('❌ Error getting movies:', error);
+    return [];
+  }
+};
+
+/**
+ * Khởi tạo database: tạo bảng và seed data nếu cần
+ */
+export const initializeDatabase = async (): Promise<void> => {
+  try {
+    await openDatabase();
+    await createMoviesTable();
+    
+    const hasData = await hasMovies();
+    if (!hasData) {
+      await seedMovies();
+      console.log('✅ Database initialized with sample data');
+    } else {
+      console.log('✅ Database already has data, skipping seed');
+    }
+  } catch (error) {
+    console.error('❌ Error initializing database:', error);
+    throw error;
+  }
 };

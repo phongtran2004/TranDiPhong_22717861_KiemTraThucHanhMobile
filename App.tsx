@@ -1,16 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ActivityIndicator, Platform } from 'react-native';
 import { useEffect, useState } from 'react';
-import { openDatabase } from './db';
+import { initializeDatabase } from './db';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const initDatabase = async () => {
+    const setupDatabase = async () => {
       try {
-        await openDatabase();
+        await initializeDatabase();
         setDbReady(true);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unknown error');
@@ -18,7 +18,7 @@ export default function App() {
       }
     };
 
-    initDatabase();
+    setupDatabase();
   }, []);
 
   if (error) {
@@ -43,7 +43,15 @@ export default function App() {
   return (
     <View style={styles.container}>
       <Text style={styles.successText}>✅ Movie Watchlist App</Text>
-      <Text style={styles.subText}>Database connected successfully!</Text>
+      <Text style={styles.subText}>
+        {Platform.OS === 'web' ? 'Running on Web (Mock DB)' : 'Database ready!'}
+      </Text>
+      <Text style={styles.platformBadge}>Platform: {Platform.OS}</Text>
+      <Text style={styles.infoText}>
+        • Inception (2010){'\n'}
+        • Interstellar (2014){'\n'}
+        • The Dark Knight (2008) ✓
+      </Text>
       <StatusBar style="auto" />
     </View>
   );
@@ -66,6 +74,22 @@ const styles = StyleSheet.create({
   subText: {
     fontSize: 16,
     color: '#666',
+    marginBottom: 10,
+  },
+  platformBadge: {
+    fontSize: 12,
+    color: '#999',
+    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 5,
+    marginBottom: 20,
+  },
+  infoText: {
+    fontSize: 14,
+    color: '#333',
+    lineHeight: 24,
+    textAlign: 'center',
   },
   loadingText: {
     marginTop: 10,
