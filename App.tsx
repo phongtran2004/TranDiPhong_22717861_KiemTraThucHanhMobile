@@ -1,11 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity, Alert, Platform, TextInput } from 'react-native';
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { initializeDatabase, getAllMovies, addMovie, toggleWatched, updateMovie, deleteMovie } from './db';
+import { initializeDatabase, getAllMovies, addMovie, toggleWatched, updateMovie, deleteMovie, importMoviesFromAPI } from './db';
 import { Movie } from './types';
 import MovieItem from './components/MovieItem';
 import AddMovieModal from './components/AddMovieModal';
 import EditMovieModal from './components/EditMovieModal';
+import { fetchSuggestedMovies } from './api';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
@@ -17,6 +18,7 @@ export default function App() {
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [watchedFilter, setWatchedFilter] = useState<'all' | 'watched' | 'unwatched'>('all');
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     const setupDatabase = async () => {
@@ -157,6 +159,41 @@ export default function App() {
     }
   };
 
+  const handleImportMovies = async () => {
+    try {
+      setImporting(true);
+      console.log('🔄 Fetching suggested movies from API...');
+      
+      const suggestedMovies = await fetchSuggestedMovies();
+      console.log(`📥 Fetched ${suggestedMovies.length} movies`);
+      
+      const result = await importMoviesFromAPI(suggestedMovies);
+      
+      await loadMovies();
+      
+      const message = `✅ Import hoàn tất!\n\n` +
+        `Đã thêm: ${result.imported} phim\n` +
+        `Bỏ qua (trùng): ${result.skipped} phim`;
+      
+      if (Platform.OS === 'web') {
+        alert(message);
+      } else {
+        Alert.alert('🎬 Import Thành Công', message);
+      }
+    } catch (err) {
+      console.error('❌ Error importing movies:', err);
+      
+      const errorMsg = '❌ Không thể import phim. Vui lòng thử lại!';
+      if (Platform.OS === 'web') {
+        alert(errorMsg);
+      } else {
+        Alert.alert('Lỗi', errorMsg);
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
+
   if (error) {
     return (
       <SafeAreaView style={styles.container}>
@@ -236,6 +273,27 @@ export default function App() {
           <Text style={[styles.filterButtonText, watchedFilter === 'watched' && styles.filterButtonTextActive]}>
             ✓ Watched ({movies.filter(m => m.watched === 1).length})
           </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Import Button */}
+      <View style={styles.importContainer}>
+        <TouchableOpacity
+          style={[styles.importButton, importing && styles.importButtonDisabled]}
+          onPress={handleImportMovies}
+          disabled={importing}
+        >
+          {importing ? (
+            <>
+              <ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} />
+              <Text style={styles.importButtonText}>Importing...</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.importButtonIcon}>📥</Text>
+              <Text style={styles.importButtonText}>Import từ API</Text>
+            </>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -423,6 +481,39 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   filterButtonTextActive: {
+    color: '#fff',
+  },
+  importContainer: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  importButton: {
+    backgroundColor: '#34C759',
+    flexDirection: 'row',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
+  },
+  importButtonDisabled: {
+    opacity: 0.6,
+  },
+  importButtonIcon: {
+    fontSize: 18,
+    marginRight: 8,
+  },
+  importButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
     color: '#fff',
   },
 });

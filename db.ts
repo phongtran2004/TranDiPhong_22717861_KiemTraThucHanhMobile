@@ -370,4 +370,64 @@ export const deleteMovie = async (id: number): Promise<void> => {
   }
 };
 
+/**
+ * Kiểm tra phim đã tồn tại chưa (theo title + year)
+ */
+export const movieExists = async (title: string, year: number | null): Promise<boolean> => {
+  // Web: kiểm tra trong mock array
+  if (Platform.OS === 'web') {
+    return mockMovies.some(m => 
+      m.title.toLowerCase() === title.toLowerCase() && m.year === year
+    );
+  }
+
+  // Mobile: kiểm tra trong SQLite
+  const database = getDatabase();
+  if (!database) return false;
+
+  try {
+    const result = await database.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) as count FROM movies WHERE LOWER(title) = LOWER(?) AND year = ?',
+      [title, year || null]
+    );
+    return (result?.count ?? 0) > 0;
+  } catch (error) {
+    console.error('❌ Error checking movie exists:', error);
+    return false;
+  }
+};
+
+/**
+ * Import nhiều phim từ API (bỏ qua trùng lặp)
+ */
+export const importMoviesFromAPI = async (movies: Array<{
+  title: string;
+  year?: number;
+  rating?: number;
+}>): Promise<{ imported: number; skipped: number }> => {
+  let imported = 0;
+  let skipped = 0;
+
+  for (const movie of movies) {
+    const exists = await movieExists(movie.title, movie.year || null);
+    
+    if (exists) {
+      console.log(`⏭️ Skipping duplicate: ${movie.title} (${movie.year})`);
+      skipped++;
+      continue;
+    }
+
+    try {
+      await addMovie(movie.title, movie.year || null, movie.rating || null);
+      imported++;
+      console.log(`✅ Imported: ${movie.title}`);
+    } catch (error) {
+      console.error(`❌ Error importing ${movie.title}:`, error);
+      skipped++;
+    }
+  }
+
+  return { imported, skipped };
+};
+
 
