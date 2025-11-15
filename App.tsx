@@ -1,11 +1,15 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView } from 'react-native';
 import { useEffect, useState } from 'react';
-import { initializeDatabase } from './db';
+import { initializeDatabase, getAllMovies } from './db';
+import { Movie } from './types';
+import MovieItem from './components/MovieItem';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [movies, setMovies] = useState<Movie[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const setupDatabase = async () => {
@@ -21,84 +25,142 @@ export default function App() {
     setupDatabase();
   }, []);
 
+  useEffect(() => {
+    if (dbReady) {
+      loadMovies();
+    }
+  }, [dbReady]);
+
+  const loadMovies = async () => {
+    try {
+      setLoading(true);
+      const data = await getAllMovies();
+      setMovies(data);
+      console.log(`✅ Loaded ${data.length} movies`);
+    } catch (err) {
+      console.error('Error loading movies:', err);
+      setError('Failed to load movies');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (error) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.errorText}>❌ Database Error: {error}</Text>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.centerContent}>
+          <Text style={styles.errorText}>❌ {error}</Text>
+        </View>
         <StatusBar style="auto" />
-      </View>
+      </SafeAreaView>
     );
   }
 
-  if (!dbReady) {
+  if (!dbReady || loading) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#0000ff" />
-        <Text style={styles.loadingText}>Initializing database...</Text>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.centerContent}>
+          <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={styles.loadingText}>Loading movies...</Text>
+        </View>
         <StatusBar style="auto" />
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.successText}>✅ Movie Watchlist App</Text>
-      <Text style={styles.subText}>
-        {Platform.OS === 'web' ? 'Running on Web (Mock DB)' : 'Database ready!'}
-      </Text>
-      <Text style={styles.platformBadge}>Platform: {Platform.OS}</Text>
-      <Text style={styles.infoText}>
-        • Inception (2010){'\n'}
-        • Interstellar (2014){'\n'}
-        • The Dark Knight (2008) ✓
-      </Text>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>🎬 Movie Watchlist</Text>
+        <Text style={styles.headerSubtitle}>
+          {movies.length} {movies.length === 1 ? 'movie' : 'movies'}
+        </Text>
+      </View>
+
+      <FlatList
+        data={movies}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={({ item }) => <MovieItem movie={item} />}
+        contentContainerStyle={movies.length === 0 ? styles.emptyContainer : styles.listContent}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyIcon}>🎥</Text>
+            <Text style={styles.emptyText}>Chưa có phim nào trong danh sách.</Text>
+            <Text style={styles.emptySubtext}>Thêm phim đầu tiên của bạn!</Text>
+          </View>
+        }
+      />
+      
       <StatusBar style="auto" />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+  },
+  centerContent: {
+    flex: 1,
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 20,
   },
-  successText: {
-    fontSize: 24,
+  header: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  headerTitle: {
+    fontSize: 28,
     fontWeight: 'bold',
-    marginBottom: 10,
-    color: '#28a745',
-  },
-  subText: {
-    fontSize: 16,
-    color: '#666',
-    marginBottom: 10,
-  },
-  platformBadge: {
-    fontSize: 12,
-    color: '#999',
-    backgroundColor: '#f0f0f0',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 5,
-    marginBottom: 20,
-  },
-  infoText: {
-    fontSize: 14,
     color: '#333',
-    lineHeight: 24,
-    textAlign: 'center',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 4,
+  },
+  listContent: {
+    paddingVertical: 8,
+    paddingBottom: 20,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 80,
+  },
+  emptyIcon: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 18,
+    color: '#666',
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#999',
   },
   loadingText: {
-    marginTop: 10,
+    marginTop: 16,
     fontSize: 16,
     color: '#666',
   },
   errorText: {
-    fontSize: 16,
+    fontSize: 18,
     color: 'red',
     textAlign: 'center',
+    fontWeight: '600',
   },
 });
