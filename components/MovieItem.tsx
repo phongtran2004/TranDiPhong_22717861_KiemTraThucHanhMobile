@@ -1,35 +1,48 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Movie } from '../types';
 
 interface MovieItemProps {
   movie: Movie;
+  onToggleWatched: (movie: Movie) => void;
 }
 
-export default function MovieItem({ movie }: MovieItemProps) {
+export default function MovieItem({ movie, onToggleWatched }: MovieItemProps) {
   return (
-    <View style={[styles.container, movie.watched === 1 && styles.watchedContainer]}>
+    <TouchableOpacity
+      style={[styles.container, movie.watched === 1 && styles.watchedContainer]}
+      onPress={() => onToggleWatched(movie)}
+      activeOpacity={0.7}
+    >
       <View style={styles.header}>
         <Text style={[styles.title, movie.watched === 1 && styles.watchedTitle]}>
           {movie.title}
         </Text>
         {movie.watched === 1 && (
-          <Text style={styles.watchedBadge}>✓ Watched</Text>
+          <View style={styles.watchedBadge}>
+            <Text style={styles.watchedBadgeText}>✓ Watched</Text>
+          </View>
         )}
       </View>
       
       <View style={styles.details}>
         {movie.year && (
-          <Text style={styles.year}>📅 {movie.year}</Text>
+          <Text style={[styles.year, movie.watched === 1 && styles.watchedText]}>
+            📅 {movie.year}
+          </Text>
         )}
         
         {movie.rating && (
-          <Text style={styles.rating}>
+          <Text style={[styles.rating, movie.watched === 1 && styles.watchedText]}>
             {'⭐'.repeat(movie.rating)} ({movie.rating}/5)
           </Text>
         )}
       </View>
-    </View>
+
+      <Text style={styles.tapHint}>
+        {movie.watched === 1 ? '👆 Tap to mark as unwatched' : '👆 Tap to mark as watched'}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -50,7 +63,9 @@ const styles = StyleSheet.create({
   },
   watchedContainer: {
     backgroundColor: '#f8f9fa',
-    opacity: 0.85,
+    borderColor: '#28a745',
+    borderWidth: 2,
+    opacity: 0.7,
   },
   header: {
     flexDirection: 'row',
@@ -69,17 +84,22 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   watchedBadge: {
-    fontSize: 12,
-    color: '#28a745',
     backgroundColor: '#d4edda',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#28a745',
+  },
+  watchedBadgeText: {
+    fontSize: 12,
+    color: '#28a745',
     fontWeight: '600',
   },
   details: {
     flexDirection: 'row',
     gap: 16,
+    marginBottom: 8,
   },
   year: {
     fontSize: 14,
@@ -89,5 +109,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#ffa500',
     fontWeight: '600',
+  },
+  watchedText: {
+    opacity: 0.6,
+  },
+  tapHint: {
+    fontSize: 11,
+    color: '#999',
+    fontStyle: 'italic',
+    marginTop: 4,
   },
 });

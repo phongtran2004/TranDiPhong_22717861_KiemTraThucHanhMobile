@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity } from 'react-native';
 import { useEffect, useState } from 'react';
-import { initializeDatabase, getAllMovies, addMovie } from './db';
+import { initializeDatabase, getAllMovies, addMovie, toggleWatched } from './db';
 import { Movie } from './types';
 import MovieItem from './components/MovieItem';
 import AddMovieModal from './components/AddMovieModal';
@@ -49,7 +49,16 @@ export default function App() {
 
   const handleAddMovie = async (title: string, year: number | null, rating: number | null) => {
     await addMovie(title, year, rating);
-    await loadMovies(); // Reload danh sách
+    await loadMovies();
+  };
+
+  const handleToggleWatched = async (movie: Movie) => {
+    try {
+      await toggleWatched(movie.id, movie.watched);
+      await loadMovies(); // Reload danh sách
+    } catch (err) {
+      console.error('Error toggling watched:', err);
+    }
   };
 
   if (error) {
@@ -96,7 +105,12 @@ export default function App() {
       <FlatList
         data={movies}
         keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => <MovieItem movie={item} />}
+        renderItem={({ item }) => (
+          <MovieItem 
+            movie={item} 
+            onToggleWatched={handleToggleWatched}
+          />
+        )}
         contentContainerStyle={movies.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyState}>

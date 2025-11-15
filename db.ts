@@ -265,4 +265,38 @@ export const addMovie = async (
   }
 };
 
+// ...existing code...
+
+/**
+ * Toggle trạng thái watched của phim
+ */
+export const toggleWatched = async (id: number, currentWatched: number): Promise<void> => {
+  const newWatched = currentWatched === 1 ? 0 : 1;
+
+  // Web: cập nhật mock array
+  if (Platform.OS === 'web') {
+    const movieIndex = mockMovies.findIndex(m => m.id === id);
+    if (movieIndex !== -1) {
+      mockMovies[movieIndex].watched = newWatched;
+      console.log(`✅ Movie watched toggled (web mock): ${newWatched}`);
+    }
+    return;
+  }
+
+  // Mobile: cập nhật SQLite
+  const database = getDatabase();
+  if (!database) return;
+
+  try {
+    await database.runAsync(
+      'UPDATE movies SET watched = ? WHERE id = ?',
+      [newWatched, id]
+    );
+    console.log(`✅ Movie watched toggled: ${newWatched}`);
+  } catch (error) {
+    console.error('❌ Error toggling watched:', error);
+    throw error;
+  }
+};
+
 
