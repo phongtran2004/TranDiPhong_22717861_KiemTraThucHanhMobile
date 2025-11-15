@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity, Alert, Platform } from 'react-native';
-import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity, Alert, Platform, TextInput } from 'react-native';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { initializeDatabase, getAllMovies, addMovie, toggleWatched, updateMovie, deleteMovie } from './db';
 import { Movie } from './types';
 import MovieItem from './components/MovieItem';
@@ -15,6 +15,8 @@ export default function App() {
   const [modalVisible, setModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [watchedFilter, setWatchedFilter] = useState<'all' | 'watched' | 'unwatched'>('all');
 
   useEffect(() => {
     const setupDatabase = async () => {
@@ -36,7 +38,7 @@ export default function App() {
     }
   }, [dbReady]);
 
-  const loadMovies = async () => {
+  const loadMovies = useCallback(async () => {
     try {
       setLoading(true);
       const data = await getAllMovies();
@@ -48,7 +50,28 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Filter và search movies với useMemo
+  const filteredMovies = useMemo(() => {
+    let result = [...movies];
+
+    // Filter by watched status
+    if (watchedFilter === 'watched') {
+      result = result.filter(m => m.watched === 1);
+    } else if (watchedFilter === 'unwatched') {
+      result = result.filter(m => m.watched === 0);
+    }
+
+    // Search by title
+    if (searchQuery.trim()) {
+      result = result.filter(m => 
+        m.title.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    return result;
+  }, [movies, searchQuery, watchedFilter]);
 
   const handleAddMovie = async (title: string, year: number | null, rating: number | null) => {
     await addMovie(title, year, rating);
@@ -163,7 +186,7 @@ export default function App() {
         <View>
           <Text style={styles.headerTitle}>🎬 Movie Watchlist</Text>
           <Text style={styles.headerSubtitle}>
-            {movies.length} {movies.length === 1 ? 'movie' : 'movies'}
+            {filteredMovies.length} / {movies.length} {movies.length === 1 ? 'movie' : 'movies'}
           </Text>
         </View>
         
@@ -175,8 +198,49 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="🔍 Search movies..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          clearButtonMode="while-editing"
+        />
+      </View>
+
+      {/* Filter Buttons */}
+      <View style={styles.filterContainer}>
+        <TouchableOpacity
+          style={[styles.filterButton, watchedFilter === 'all' && styles.filterButtonActive]}
+          onPress={() => setWatchedFilter('all')}
+        >
+          <Text style={[styles.filterButtonText, watchedFilter === 'all' && styles.filterButtonTextActive]}>
+            All ({movies.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.filterButton, watchedFilter === 'unwatched' && styles.filterButtonActive]}
+          onPress={() => setWatchedFilter('unwatched')}
+        >
+          <Text style={[styles.filterButtonText, watchedFilter === 'unwatched' && styles.filterButtonTextActive]}>
+            📋 Unwatched ({movies.filter(m => m.watched === 0).length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.filterButton, watchedFilter === 'watched' && styles.filterButtonActive]}
+          onPress={() => setWatchedFilter('watched')}
+        >
+          <Text style={[styles.filterButtonText, watchedFilter === 'watched' && styles.filterButtonTextActive]}>
+            ✓ Watched ({movies.filter(m => m.watched === 1).length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <FlatList
-        data={movies}
+        data={filteredMovies}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
           <MovieItem 
@@ -186,12 +250,20 @@ export default function App() {
             onDelete={handleDeleteMovie}
           />
         )}
-        contentContainerStyle={movies.length === 0 ? styles.emptyContainer : styles.listContent}
+        contentContainerStyle={filteredMovies.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>🎥</Text>
-            <Text style={styles.emptyText}>Chưa có phim nào trong danh sách.</Text>
-            <Text style={styles.emptySubtext}>Thêm phim đầu tiên của bạn!</Text>
+            <Text style={styles.emptyText}>
+              {searchQuery.trim() || watchedFilter !== 'all' 
+                ? 'No movies found matching your criteria.' 
+                : 'Chưa có phim nào trong danh sách.'}
+            </Text>
+            <Text style={styles.emptySubtext}>
+              {searchQuery.trim() || watchedFilter !== 'all' 
+                ? 'Try adjusting your search or filter.' 
+                : 'Thêm phim đầu tiên của bạn!'}
+            </Text>
           </View>
         }
       />
@@ -305,5 +377,52 @@ const styles = StyleSheet.create({
     color: 'red',
     textAlign: 'center',
     fontWeight: '600',
+  },
+  searchContainer: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  searchInput: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  filterContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: '#f5f5f5',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  filterButtonActive: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
+  },
+  filterButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+  },
+  filterButtonTextActive: {
+    color: '#fff',
   },
 });
