@@ -6,9 +6,10 @@ interface MovieItemProps {
   movie: Movie;
   onToggleWatched: (movie: Movie) => void;
   onEdit: (movie: Movie) => void;
+  onDelete: (movie: Movie) => void;
 }
 
-export default function MovieItem({ movie, onToggleWatched, onEdit }: MovieItemProps) {
+export default function MovieItem({ movie, onToggleWatched, onEdit, onDelete }: MovieItemProps) {
   return (
     <View style={[styles.container, movie.watched === 1 && styles.watchedContainer]}>
       <TouchableOpacity
@@ -46,12 +47,21 @@ export default function MovieItem({ movie, onToggleWatched, onEdit }: MovieItemP
         </Text>
       </TouchableOpacity>
 
-      <TouchableOpacity
-        style={styles.editButton}
-        onPress={() => onEdit(movie)}
-      >
-        <Text style={styles.editButtonText}>✏️ Edit</Text>
-      </TouchableOpacity>
+      <View style={styles.actionButtons}>
+        <TouchableOpacity
+          style={[styles.actionButton, styles.editButton]}
+          onPress={() => onEdit(movie)}
+        >
+          <Text style={styles.editButtonText}>✏️ Edit</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.actionButton, styles.deleteButton]}
+          onPress={() => onDelete(movie)}
+        >
+          <Text style={styles.deleteButtonText}>🗑️ Delete</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -132,15 +142,31 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginTop: 4,
   },
-  editButton: {
-    backgroundColor: '#FF9500',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    alignItems: 'center',
+  actionButtons: {
+    flexDirection: 'row',
     borderTopWidth: 1,
     borderTopColor: '#e0e0e0',
   },
+  actionButton: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButton: {
+    backgroundColor: '#FF9500',
+    borderRightWidth: 1,
+    borderRightColor: '#e0e0e0',
+  },
   editButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  deleteButton: {
+    backgroundColor: '#FF3B30',
+  },
+  deleteButtonText: {
     fontSize: 14,
     fontWeight: '600',
     color: '#fff',

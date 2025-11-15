@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity, Alert, Platform } from 'react-native';
 import { useEffect, useState } from 'react';
-import { initializeDatabase, getAllMovies, addMovie, toggleWatched, updateMovie } from './db';
+import { initializeDatabase, getAllMovies, addMovie, toggleWatched, updateMovie, deleteMovie } from './db';
 import { Movie } from './types';
 import MovieItem from './components/MovieItem';
 import AddMovieModal from './components/AddMovieModal';
@@ -74,6 +74,66 @@ export default function App() {
     await loadMovies();
   };
 
+  const handleDeleteMovie = (movie: Movie) => {
+    console.log('🗑️ Delete button clicked for:', movie.title);
+    
+    // Trên WEB: dùng window.confirm
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        `⚠️ Xác nhận xóa\n\nBạn có chắc chắn muốn xóa phim "${movie.title}"?\n\nHành động này không thể hoàn tác.`
+      );
+      
+      if (confirmed) {
+        performDelete(movie);
+      }
+      return;
+    }
+
+    // MOBILE: dùng Alert.alert
+    Alert.alert(
+      '⚠️ Xác nhận xóa',
+      `Bạn có chắc chắn muốn xóa phim "${movie.title}"?\n\nHành động này không thể hoàn tác.`,
+      [
+        {
+          text: 'Hủy',
+          style: 'cancel',
+        },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: () => performDelete(movie),
+        },
+      ]
+    );
+  };
+
+  const performDelete = async (movie: Movie) => {
+    console.log('🗑️ Deleting movie:', movie.id, movie.title);
+    try {
+      await deleteMovie(movie.id);
+      console.log('✅ Movie deleted from DB');
+      
+      await loadMovies();
+      console.log('✅ Movies reloaded');
+      
+      // Hiển thị thông báo thành công
+      if (Platform.OS === 'web') {
+        alert('✅ Đã xóa phim thành công!');
+      } else {
+        Alert.alert('✅ Thành công', 'Đã xóa phim!');
+      }
+    } catch (err) {
+      console.error('❌ Error deleting movie:', err);
+      
+      // Hiển thị thông báo lỗi
+      if (Platform.OS === 'web') {
+        alert('❌ Không thể xóa phim. Vui lòng thử lại!');
+      } else {
+        Alert.alert('❌ Lỗi', 'Không thể xóa phim. Vui lòng thử lại!');
+      }
+    }
+  };
+
   if (error) {
     return (
       <SafeAreaView style={styles.container}>
@@ -123,6 +183,7 @@ export default function App() {
             movie={item} 
             onToggleWatched={handleToggleWatched}
             onEdit={handleEditMovie}
+            onDelete={handleDeleteMovie}
           />
         )}
         contentContainerStyle={movies.length === 0 ? styles.emptyContainer : styles.listContent}
@@ -156,7 +217,6 @@ export default function App() {
   );
 }
 
-// ...existing styles...
 const styles = StyleSheet.create({
   container: {
     flex: 1,

@@ -341,4 +341,33 @@ export const updateMovie = async (
   }
 };
 
+// ...existing code...
+
+/**
+ * Xóa phim
+ */
+export const deleteMovie = async (id: number): Promise<void> => {
+  // Web: xóa khỏi mock array
+  if (Platform.OS === 'web') {
+    const movieIndex = mockMovies.findIndex(m => m.id === id);
+    if (movieIndex !== -1) {
+      mockMovies.splice(movieIndex, 1);
+      console.log('✅ Movie deleted (web mock)');
+    }
+    return;
+  }
+
+  // Mobile: xóa khỏi SQLite
+  const database = getDatabase();
+  if (!database) return;
+
+  try {
+    await database.runAsync('DELETE FROM movies WHERE id = ?', [id]);
+    console.log('✅ Movie deleted successfully');
+  } catch (error) {
+    console.error('❌ Error deleting movie:', error);
+    throw error;
+  }
+};
+
 
