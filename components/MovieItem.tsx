@@ -5,51 +5,60 @@ import { Movie } from '../types';
 interface MovieItemProps {
   movie: Movie;
   onToggleWatched: (movie: Movie) => void;
+  onEdit: (movie: Movie) => void;
 }
 
-export default function MovieItem({ movie, onToggleWatched }: MovieItemProps) {
+export default function MovieItem({ movie, onToggleWatched, onEdit }: MovieItemProps) {
   return (
-    <TouchableOpacity
-      style={[styles.container, movie.watched === 1 && styles.watchedContainer]}
-      onPress={() => onToggleWatched(movie)}
-      activeOpacity={0.7}
-    >
-      <View style={styles.header}>
-        <Text style={[styles.title, movie.watched === 1 && styles.watchedTitle]}>
-          {movie.title}
-        </Text>
-        {movie.watched === 1 && (
-          <View style={styles.watchedBadge}>
-            <Text style={styles.watchedBadgeText}>✓ Watched</Text>
-          </View>
-        )}
-      </View>
-      
-      <View style={styles.details}>
-        {movie.year && (
-          <Text style={[styles.year, movie.watched === 1 && styles.watchedText]}>
-            📅 {movie.year}
+    <View style={[styles.container, movie.watched === 1 && styles.watchedContainer]}>
+      <TouchableOpacity
+        style={styles.content}
+        onPress={() => onToggleWatched(movie)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.header}>
+          <Text style={[styles.title, movie.watched === 1 && styles.watchedTitle]}>
+            {movie.title}
           </Text>
-        )}
+          {movie.watched === 1 && (
+            <View style={styles.watchedBadge}>
+              <Text style={styles.watchedBadgeText}>✓ Watched</Text>
+            </View>
+          )}
+        </View>
         
-        {movie.rating && (
-          <Text style={[styles.rating, movie.watched === 1 && styles.watchedText]}>
-            {'⭐'.repeat(movie.rating)} ({movie.rating}/5)
-          </Text>
-        )}
-      </View>
+        <View style={styles.details}>
+          {movie.year && (
+            <Text style={[styles.year, movie.watched === 1 && styles.watchedText]}>
+              📅 {movie.year}
+            </Text>
+          )}
+          
+          {movie.rating && (
+            <Text style={[styles.rating, movie.watched === 1 && styles.watchedText]}>
+              {'⭐'.repeat(movie.rating)} ({movie.rating}/5)
+            </Text>
+          )}
+        </View>
 
-      <Text style={styles.tapHint}>
-        {movie.watched === 1 ? '👆 Tap to mark as unwatched' : '👆 Tap to mark as watched'}
-      </Text>
-    </TouchableOpacity>
+        <Text style={styles.tapHint}>
+          {movie.watched === 1 ? '👆 Tap to mark as unwatched' : '👆 Tap to mark as watched'}
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.editButton}
+        onPress={() => onEdit(movie)}
+      >
+        <Text style={styles.editButtonText}>✏️ Edit</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#fff',
-    padding: 16,
     marginHorizontal: 16,
     marginVertical: 8,
     borderRadius: 12,
@@ -60,12 +69,16 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+    overflow: 'hidden',
   },
   watchedContainer: {
     backgroundColor: '#f8f9fa',
     borderColor: '#28a745',
     borderWidth: 2,
     opacity: 0.7,
+  },
+  content: {
+    padding: 16,
   },
   header: {
     flexDirection: 'row',
@@ -118,5 +131,18 @@ const styles = StyleSheet.create({
     color: '#999',
     fontStyle: 'italic',
     marginTop: 4,
+  },
+  editButton: {
+    backgroundColor: '#FF9500',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  editButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
   },
 });

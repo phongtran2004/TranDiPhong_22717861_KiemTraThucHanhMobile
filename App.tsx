@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity } from 'react-native';
 import { useEffect, useState } from 'react';
-import { initializeDatabase, getAllMovies, addMovie, toggleWatched } from './db';
+import { initializeDatabase, getAllMovies, addMovie, toggleWatched, updateMovie } from './db';
 import { Movie } from './types';
 import MovieItem from './components/MovieItem';
 import AddMovieModal from './components/AddMovieModal';
+import EditMovieModal from './components/EditMovieModal';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
@@ -12,6 +13,8 @@ export default function App() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
   useEffect(() => {
     const setupDatabase = async () => {
@@ -55,10 +58,20 @@ export default function App() {
   const handleToggleWatched = async (movie: Movie) => {
     try {
       await toggleWatched(movie.id, movie.watched);
-      await loadMovies(); // Reload danh sách
+      await loadMovies();
     } catch (err) {
       console.error('Error toggling watched:', err);
     }
+  };
+
+  const handleEditMovie = (movie: Movie) => {
+    setSelectedMovie(movie);
+    setEditModalVisible(true);
+  };
+
+  const handleUpdateMovie = async (id: number, title: string, year: number | null, rating: number | null) => {
+    await updateMovie(id, title, year, rating);
+    await loadMovies();
   };
 
   if (error) {
@@ -109,6 +122,7 @@ export default function App() {
           <MovieItem 
             movie={item} 
             onToggleWatched={handleToggleWatched}
+            onEdit={handleEditMovie}
           />
         )}
         contentContainerStyle={movies.length === 0 ? styles.emptyContainer : styles.listContent}
@@ -126,12 +140,23 @@ export default function App() {
         onClose={() => setModalVisible(false)}
         onAdd={handleAddMovie}
       />
+
+      <EditMovieModal
+        visible={editModalVisible}
+        movie={selectedMovie}
+        onClose={() => {
+          setEditModalVisible(false);
+          setSelectedMovie(null);
+        }}
+        onUpdate={handleUpdateMovie}
+      />
       
       <StatusBar style="auto" />
     </SafeAreaView>
   );
 }
 
+// ...existing styles...
 const styles = StyleSheet.create({
   container: {
     flex: 1,

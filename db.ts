@@ -299,4 +299,46 @@ export const toggleWatched = async (id: number, currentWatched: number): Promise
   }
 };
 
+// ...existing code...
+
+/**
+ * Cập nhật thông tin phim
+ */
+export const updateMovie = async (
+  id: number,
+  title: string,
+  year: number | null,
+  rating: number | null
+): Promise<void> => {
+  // Web: cập nhật mock array
+  if (Platform.OS === 'web') {
+    const movieIndex = mockMovies.findIndex(m => m.id === id);
+    if (movieIndex !== -1) {
+      mockMovies[movieIndex] = {
+        ...mockMovies[movieIndex],
+        title,
+        year,
+        rating,
+      };
+      console.log('✅ Movie updated (web mock)');
+    }
+    return;
+  }
+
+  // Mobile: cập nhật SQLite
+  const database = getDatabase();
+  if (!database) return;
+
+  try {
+    await database.runAsync(
+      'UPDATE movies SET title = ?, year = ?, rating = ? WHERE id = ?',
+      [title, year, rating, id]
+    );
+    console.log('✅ Movie updated successfully');
+  } catch (error) {
+    console.error('❌ Error updating movie:', error);
+    throw error;
+  }
+};
+
 
