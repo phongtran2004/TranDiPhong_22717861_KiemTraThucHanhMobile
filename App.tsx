@@ -1,15 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView } from 'react-native';
+import { StyleSheet, Text, View, ActivityIndicator, FlatList, SafeAreaView, TouchableOpacity } from 'react-native';
 import { useEffect, useState } from 'react';
-import { initializeDatabase, getAllMovies } from './db';
+import { initializeDatabase, getAllMovies, addMovie } from './db';
 import { Movie } from './types';
 import MovieItem from './components/MovieItem';
+import AddMovieModal from './components/AddMovieModal';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
+  const [modalVisible, setModalVisible] = useState(false);
 
   useEffect(() => {
     const setupDatabase = async () => {
@@ -45,6 +47,11 @@ export default function App() {
     }
   };
 
+  const handleAddMovie = async (title: string, year: number | null, rating: number | null) => {
+    await addMovie(title, year, rating);
+    await loadMovies(); // Reload danh sách
+  };
+
   if (error) {
     return (
       <SafeAreaView style={styles.container}>
@@ -71,10 +78,19 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>🎬 Movie Watchlist</Text>
-        <Text style={styles.headerSubtitle}>
-          {movies.length} {movies.length === 1 ? 'movie' : 'movies'}
-        </Text>
+        <View>
+          <Text style={styles.headerTitle}>🎬 Movie Watchlist</Text>
+          <Text style={styles.headerSubtitle}>
+            {movies.length} {movies.length === 1 ? 'movie' : 'movies'}
+          </Text>
+        </View>
+        
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={() => setModalVisible(true)}
+        >
+          <Text style={styles.addButtonText}>+</Text>
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -89,6 +105,12 @@ export default function App() {
             <Text style={styles.emptySubtext}>Thêm phim đầu tiên của bạn!</Text>
           </View>
         }
+      />
+
+      <AddMovieModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onAdd={handleAddMovie}
       />
       
       <StatusBar style="auto" />
@@ -113,6 +135,9 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   headerTitle: {
     fontSize: 28,
@@ -123,6 +148,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
     marginTop: 4,
+  },
+  addButton: {
+    backgroundColor: '#007AFF',
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  addButtonText: {
+    fontSize: 32,
+    color: '#fff',
+    fontWeight: 'bold',
+    marginTop: -3,
   },
   listContent: {
     paddingVertical: 8,

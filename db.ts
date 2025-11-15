@@ -222,5 +222,47 @@ export const initializeDatabase = async (): Promise<void> => {
   }
 };
 
+// ...existing code...
+
+/**
+ * Thêm phim mới
+ */
+export const addMovie = async (
+  title: string,
+  year: number | null,
+  rating: number | null
+): Promise<void> => {
+  const created_at = Date.now();
+
+  // Web: thêm vào mock array
+  if (Platform.OS === 'web') {
+    mockMovies.unshift({
+      id: mockIdCounter++,
+      title,
+      year,
+      watched: 0,
+      rating,
+      created_at,
+    });
+    console.log('✅ Movie added (web mock)');
+    return;
+  }
+
+  // Mobile: thêm vào SQLite
+  const database = getDatabase();
+  if (!database) return;
+
+  try {
+    await database.runAsync(
+      `INSERT INTO movies (title, year, watched, rating, created_at) 
+       VALUES (?, ?, 0, ?, ?)`,
+      [title, year, rating, created_at]
+    );
+    console.log('✅ Movie added successfully');
+  } catch (error) {
+    console.error('❌ Error adding movie:', error);
+    throw error;
+  }
+};
 
 
